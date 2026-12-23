@@ -1,0 +1,378 @@
+================================================================================
+DAILYCOST — SPÉCIFICATIONS FONCTIONNELLES ET TECHNIQUES
+================================================================================
+Version 1.0 — consolidée le 23/12/2026 (après atelier de cadrage).
+
+
+--------------------------------------------------------------------------------
+1. OBJECTIF
+--------------------------------------------------------------------------------
+Application personnelle de suivi des courses quotidiennes permettant de :
+
+- préparer des listes de courses à partir de produits récurrents, avec une
+  estimation du coût avant d'aller en magasin ;
+- dérouler la liste en magasin (cocher les articles, ajuster les prix réels) ;
+- clôturer chaque course avec le montant réellement payé et le comparer à
+  l'estimation ;
+- déclarer rapidement une dépense sans détail (« j'ai dépensé X € chez Y
+  le Z ») ;
+- consulter un historique des achats et un bilan comptable par mois et par
+  semaine, comparé à un budget cible.
+
+Usage principal : au téléphone, en magasin. Mono-utilisateur (le foyer
+partage le même accès).
+
+
+--------------------------------------------------------------------------------
+2. STACK TECHNIQUE
+--------------------------------------------------------------------------------
+- Framework   : Next.js (App Router), TypeScript. Les skills chargés sur le
+                projet (bonnes pratiques React/Next, composition) s'appliquent.
+- UI          : Mantine (design system), mobile-first.
+- Stockage    : Google Drive exclusivement — fichiers JSON dans
+                APPS/dailycost/data/. Pas de base de données.
+- Déploiement : Vercel (pas de disque persistant côté serveur).
+- PWA         : application installable (manifest + icônes), avec tolérance
+                hors-ligne pour le mode « en course » (cf. §9).
+- Locale      : interface entièrement en français ; devise EUR au format
+                français (« 12,50 € ») ; semaines du lundi au dimanche ;
+                dates au format français (JJ/MM/AAAA).
+
+
+--------------------------------------------------------------------------------
+3. AUTHENTIFICATION APPLICATIVE
+--------------------------------------------------------------------------------
+3.1 Login
+- Toute l'application est protégée. Un visiteur non connecté est redirigé
+  vers la page de login (première page de l'app).
+- Le login consiste en la saisie d'un mot de passe unique, comparé à la
+  variable d'environnement APP_PASSWORD (comparaison en temps constant).
+- En cas de succès : pose d'un cookie de session signé (httpOnly, Secure,
+  SameSite=Lax), durée de validité 1 an, renouvelé à chaque visite.
+- En cas d'échec : message d'erreur générique, pas d'indice sur la cause.
+
+3.2 Logout
+- Un bouton « Se déconnecter » est accessible depuis la navigation sur
+  toutes les pages. Il supprime le cookie et renvoie au login.
+
+3.3 Protection
+- Vérification du cookie dans le middleware Next.js : toutes les routes
+  (pages et API) sont inaccessibles sans session valide, à l'exception de
+  la page de login, de la route de login et du callback OAuth Google.
+
+
+--------------------------------------------------------------------------------
+4. CONNEXION GOOGLE DRIVE — PAGE /admin
+--------------------------------------------------------------------------------
+4.1 Principe
+- Les données vivent dans un dossier du Drive personnel du propriétaire de
+  l'app. Le chemin de ce dossier est choisi dans la configuration :
+  variable d'environnement DRIVE_FOLDER_PATH (défaut : APPS/dailycost/data).
+- /admin affiche le chemin configuré, vérifie qu'il existe et permet de
+  créer l'arborescence manquante. Pour changer de dossier : modifier
+  DRIVE_FOLDER_PATH et redéployer (même logique que le refresh token, §4.2).
+- Au démarrage, l'app résout le chemin en ID de dossier Drive et le met en
+  cache en mémoire.
+- Accès via l'API Google Drive, OAuth 2.0 (scope drive.file ou drive selon
+  ce que nécessite l'accès au dossier existant).
+
+4.2 Setup initial (une seule fois)
+1. Créer un projet Google Cloud ; renseigner GOOGLE_CLIENT_ID et
+   GOOGLE_CLIENT_SECRET dans les variables d'environnement.
+2. Sur /admin, cliquer « Se connecter à Google Drive » → flow OAuth
+   (access_type=offline, prompt=consent pour garantir un refresh token).
+3. Au retour du callback, /admin affiche le refresh token obtenu.
+4. L'utilisateur colle ce token dans la variable d'environnement Vercel
+   GOOGLE_REFRESH_TOKEN, puis redéploie.
+- À partir de là, le serveur utilise GOOGLE_REFRESH_TOKEN pour tous les
+  accès Drive, quel que soit l'appareil ou le navigateur. Les access tokens
+  sont obtenus à la volée et gardés en mémoire jusqu'à expiration.
+
+4.3 Contenu de la page /admin
+- État de la connexion Drive : OK / non configuré / token invalide.
+- Dossier de données : affichage du chemin configuré (DRIVE_FOLDER_PATH),
+  vérification qu'il est trouvé ou non ; bouton pour créer l'arborescence
+  si absente.
+- Bouton « Se connecter à Google Drive » (relance du flow OAuth, utile si
+  le token est révoqué) et affichage du refresh token après le flow.
+- Configuration du budget cible (cf. §8.3) : budget mensuel et budget
+  hebdomadaire, chacun optionnel. Sauvegardé dans settings.json sur Drive.
+
+4.4 Comportement en cas de Drive indisponible
+- Si le Drive est injoignable ou non configuré, les pages de données
+  affichent un état d'erreur explicite avec lien vers /admin.
+- Les écritures échouées depuis le mode « en course » sont conservées
+  localement et rejouées (cf. §9).
+
+
+--------------------------------------------------------------------------------
+5. MODÈLE DE DONNÉES (FICHIERS JSON SUR DRIVE)
+--------------------------------------------------------------------------------
+5.1 Arborescence
+<DRIVE_FOLDER_PATH>/           (défaut : APPS/dailycost/data/)
+├─ products.json            catalogue produits (autocomplete + prix)
+├─ settings.json            budget cible et préférences
+└─ sessions-YYYY-MM.json    un fichier par mois civil : toutes les entrées
+                            (courses détaillées + dépenses rapides) du mois,
+                            rattachées à leur date.
+
+Règles générales :
+- Tous les montants sont stockés en centimes (entiers) pour éviter les
+  erreurs de flottants ; l'affichage convertit en euros.
+- Toutes les dates sont stockées en ISO (YYYY-MM-DD, horodatages en ISO 8601).
+- Les identifiants sont des UUID générés côté client.
+- Chaque fichier porte un champ "version" de schéma pour les migrations
+  futures.
+
+5.2 products.json
+{
+  "version": 1,
+  "products": [
+    {
+      "id": "uuid",
+      "name": "Lait demi-écrémé 1L",        // clé d'autocomplete, unique (insensible à la casse)
+      "pricesByStore": {
+        "Leclerc": {
+          "lastPrice": 109,                  // centimes — dernier prix connu dans ce magasin
+          "history": [                       // historique complet, jamais purgé
+            { "date": "2026-12-20", "price": 109 },
+            { "date": "2026-11-02", "price": 105 }
+          ]
+        }
+      },
+      "lastPrice": 109,                      // dernier prix tous magasins (fallback)
+      "lastUsedAt": "2026-12-20"             // pour trier l'autocomplete par récence
+    }
+  ]
+}
+
+- Un produit est créé ou mis à jour automatiquement à chaque clôture de
+  course : pour chaque ligne, le prix retenu (réel si saisi, sinon estimé)
+  est ajouté à l'historique du couple produit + magasin.
+- Les magasins sont une liste libre : il n'existe pas de fichier magasins ;
+  la liste pour l'autocomplete est dérivée des noms rencontrés dans
+  products.json et les fichiers de sessions. Pas de page de gestion des
+  magasins, pas de fusion/renommage (hors périmètre).
+- Pas de catégories de produits (hors périmètre).
+
+5.3 sessions-YYYY-MM.json
+{
+  "version": 1,
+  "entries": [
+    // a) Course détaillée
+    {
+      "id": "uuid",
+      "type": "course",
+      "status": "prevue" | "effectuee",
+      "store": "Leclerc",                    // un seul magasin par course
+      "buyer": "Benjamin",                   // par qui sont faites les courses (optionnel)
+      "date": "2026-12-23",                  // date prévue, puis date effective
+      "items": [
+        {
+          "id": "uuid",
+          "name": "Lait demi-écrémé 1L",
+          "quantity": 2,                     // défaut 1
+          "estimatedPrice": 109,             // prix unitaire estimé (centimes)
+          "checked": false,                  // coché en magasin
+          "actualPrice": null                // prix unitaire réel, optionnel
+        }
+      ],
+      "actualTotal": null,                   // centimes — saisi/ajusté à la clôture
+      "createdAt": "2026-12-22T19:04:00+01:00",
+      "closedAt": null
+    },
+    // b) Dépense rapide
+    {
+      "id": "uuid",
+      "type": "depense",
+      "store": "Boulangerie",
+      "buyer": "Benjamin",                     // optionnel
+      "date": "2026-12-21",
+      "amount": 450,                          // centimes
+      "createdAt": "2026-12-21T12:30:00+01:00"
+    }
+  ]
+}
+
+- Le total estimé d'une course n'est pas stocké : il est calculé
+  (somme quantité × prix estimé).
+- Le total réel « théorique » (somme des lignes cochées au prix réel ou
+  estimé) sert de pré-remplissage à actualTotal ; la valeur de référence
+  pour les bilans est actualTotal.
+- Une entrée déplacée vers une autre date peut changer de fichier mensuel :
+  l'app gère la réécriture des deux fichiers concernés.
+
+5.4 settings.json
+{
+  "version": 1,
+  "budget": {
+    "monthly": 50000,     // centimes, null si non défini
+    "weekly": 12000       // centimes, null si non défini
+  }
+}
+
+5.5 Accès concurrents
+- Usage mono-utilisateur : pas de verrouillage sophistiqué. Stratégie
+  simple « last write wins » par fichier ; chaque écriture relit le fichier,
+  applique la modification et réécrit (limite le risque d'écrasement entre
+  deux appareils).
+
+
+--------------------------------------------------------------------------------
+6. PAGE /new — NOUVELLE COURSE / NOUVELLE DÉPENSE
+--------------------------------------------------------------------------------
+6.1 Deux modes, via un switch ou des onglets
+- « Course » (défaut) : préparation d'une liste détaillée.
+- « Dépense rapide » : déclaration d'un montant sans détail.
+
+6.2 Mode Course
+- Champs d'en-tête : magasin (un seul pour toute la course, autocomplete
+  sur les magasins connus), date (défaut : aujourd'hui), et « courses
+  faites par » (optionnel, autocomplete sur les personnes déjà saisies —
+  liste libre dérivée des entrées, comme les magasins).
+- Liste d'articles façon todo-list, ajout rapide en continu :
+  - dénomination : autocomplete sur le catalogue (tri par récence d'usage) ;
+  - à la sélection d'un produit existant, le prix est pré-rempli avec le
+    dernier prix connu de ce produit DANS CE MAGASIN, à défaut le dernier
+    prix connu tous magasins confondus ; la quantité est pré-remplie à 1 ;
+  - une dénomination inconnue crée un nouveau produit (à la clôture) ;
+  - champs par ligne : dénomination, quantité (défaut 1), prix unitaire
+    estimé ; lignes réordonnables, modifiables et supprimables.
+- L'estimation du coût global (somme quantité × prix) est affichée en
+  permanence et mise à jour à chaque frappe.
+- Validation : la course est enregistrée au statut « prévue » dans le
+  fichier mensuel correspondant à sa date. Elle reste entièrement éditable
+  tant qu'elle n'est pas clôturée.
+
+6.3 Mode Dépense rapide
+- Champs : magasin (autocomplete), « dépense faite par » (optionnel,
+  autocomplete), date (défaut : aujourd'hui), montant.
+- Validation : enregistrée comme entrée type "depense". Compte dans les
+  bilans et l'historique ; n'alimente PAS le catalogue produits.
+
+
+--------------------------------------------------------------------------------
+7. MODE « EN COURSE » ET CLÔTURE
+--------------------------------------------------------------------------------
+7.1 Déroulé en magasin
+- Une course « prévue » s'ouvre en mode « en course » : todo-list optimisée
+  mobile (grosses zones tactiles).
+- Pour chaque article : case à cocher « pris » ; possibilité de corriger la
+  quantité et de saisir le prix unitaire réel (pré-rempli avec l'estimé).
+- On peut ajouter un article imprévu en cours de route (même autocomplete).
+- Un compteur affiche en continu : articles cochés / total, estimation
+  initiale, et total courant (lignes cochées, au prix réel si saisi).
+
+7.2 Clôture
+- Bouton « Clôturer la course » :
+  - le total réel est pré-calculé (somme des lignes cochées, prix réel si
+    saisi sinon estimé) et présenté dans un champ ajustable — on y reporte
+    le montant du ticket de caisse si différent ;
+  - les articles non cochés restent dans la course (marqués non pris) mais
+    n'entrent pas dans le total pré-calculé ;
+  - la course passe au statut « effectuée » (closedAt horodaté) ;
+  - le catalogue produits est mis à jour : pour chaque ligne cochée, le
+    prix retenu alimente l'historique du couple produit + magasin (§5.2).
+- Après clôture, la fiche de la course affiche la comparaison
+  estimation / réel (écart en € et en %).
+
+7.3 Réouverture
+- Une course « effectuée » peut être rouverte depuis l'historique pour
+  correction (cf. §8.2) ; la correction remet à jour les totaux des bilans
+  mais ne réécrit pas rétroactivement l'historique de prix déjà enregistré.
+
+
+--------------------------------------------------------------------------------
+8. PAGE /history — HISTORIQUE ET BILANS
+--------------------------------------------------------------------------------
+8.1 Historique
+- Entrées groupées par mois (le plus récent en premier), avec pour chaque
+  mois : nombre d'achats (courses effectuées + dépenses rapides) et total
+  dépensé.
+- Dans chaque mois, liste des entrées : date, magasin, type (course /
+  dépense), montant (réel pour une course effectuée ; estimation affichée
+  pour une course encore « prévue », signalée comme telle).
+- Les courses « prévues » apparaissent aussi ici (section « à venir » en
+  tête), avec accès direct au mode « en course ».
+
+8.2 Édition
+- Toute entrée peut être ouverte, modifiée ou supprimée :
+  - course : lignes (dénomination, quantité, prix), magasin, date, total
+    réel, statut ;
+  - dépense rapide : magasin, date, montant.
+- Suppression avec confirmation. Un changement de date peut déplacer
+  l'entrée vers un autre fichier mensuel (§5.3).
+
+8.3 Bilans (minimaux)
+- Total dépensé par mois et total dépensé par semaine (semaine du lundi au
+  dimanche, affichée « Semaine du JJ/MM »).
+- Seules les courses « effectuées » (actualTotal) et les dépenses rapides
+  comptent ; les courses « prévues » sont exclues des totaux.
+- Budget cible : si un budget mensuel et/ou hebdomadaire est défini dans
+  settings.json, chaque total affiche l'écart au budget — vert si dépenses
+  ≤ budget, rouge sinon (ex. « 480 € / 500 € » ou « dépassement +32 € »).
+- Pas de graphiques, pas de panier moyen, pas de répartition par magasin
+  (hors périmètre v1).
+
+
+--------------------------------------------------------------------------------
+9. PWA ET HORS-LIGNE
+--------------------------------------------------------------------------------
+- Manifest + icônes : installation sur l'écran d'accueil (iOS/Android),
+  affichage standalone.
+- Le hors-ligne couvre UNIQUEMENT le mode « en course » :
+  - la course ouverte est conservée en local (localStorage/IndexedDB) ;
+  - coches, prix réels, quantités et clôture fonctionnent sans réseau ;
+  - au retour du réseau, les modifications sont synchronisées vers Drive ;
+    un indicateur signale l'état « modifications en attente de synchro » ;
+  - en cas de conflit (le fichier a changé entre-temps), last write wins (§5.5).
+- Le reste de l'app (historique, bilans, création) requiert le réseau ; un
+  état « hors connexion » clair est affiché le cas échéant.
+
+
+--------------------------------------------------------------------------------
+10. ROUTES ET NAVIGATION
+--------------------------------------------------------------------------------
+- /login        page de mot de passe (seule page publique).
+- /             accueil : raccourcis « Nouvelle course », « Dépense rapide »,
+                courses « prévues » en cours, total du mois et de la semaine
+                en un coup d'œil.
+- /new          création d'une course ou d'une dépense rapide (§6).
+- /courses/[id] détail d'une course : mode « en course » si « prévue »,
+                fiche récap (estimation vs réel) si « effectuée », édition.
+- /history      historique + bilans (§8).
+- /admin        connexion Drive + budget (§4).
+- Navigation : barre de navigation mobile (Accueil, Nouveau, Historique,
+  Admin) + bouton logout.
+
+Routes API (route handlers Next.js, protégées par le middleware) :
+- POST /api/login, POST /api/logout
+- GET  /api/auth/google, GET /api/auth/google/callback
+- GET/PUT ressources de données (produits, sessions mensuelles, settings)
+  — le découpage exact des handlers est laissé à l'implémentation, mais
+  toute lecture/écriture Drive passe par le serveur (jamais le client).
+
+
+--------------------------------------------------------------------------------
+11. VARIABLES D'ENVIRONNEMENT
+--------------------------------------------------------------------------------
+- APP_PASSWORD            mot de passe de l'application.
+- SESSION_SECRET          clé de signature du cookie de session.
+- GOOGLE_CLIENT_ID        OAuth Google.
+- GOOGLE_CLIENT_SECRET    OAuth Google.
+- GOOGLE_REFRESH_TOKEN    refresh token collé après le setup /admin (§4.2).
+- DRIVE_FOLDER_PATH       chemin du dossier de données sur le Drive
+                          (défaut : APPS/dailycost/data).
+- APP_URL                 URL publique (callback OAuth).
+
+
+--------------------------------------------------------------------------------
+12. HORS PÉRIMÈTRE (V1)
+--------------------------------------------------------------------------------
+- Catégories de produits.
+- Graphiques (évolution des dépenses, évolution des prix par produit) —
+  l'historique des prix est néanmoins déjà stocké pour le permettre.
+- Panier moyen et répartition par magasin dans les bilans.
+- Gestion des magasins (renommage, fusion de doublons).
+- Multi-utilisateurs, multi-devises, multi-langues.
+- Hors-ligne complet (seul le mode « en course » est couvert).
