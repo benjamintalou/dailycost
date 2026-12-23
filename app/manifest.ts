@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "DailyCost",
-    short_name: "DailyCost",
+    name: "Les Courses !",
+    short_name: "Les Courses !",
     description: "Suivi des courses quotidiennes",
     lang: "fr",
     start_url: "/",

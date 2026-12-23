@@ -47,7 +47,7 @@ export function AppHeader() {
             <IconCart size={22} />
           </span>
           <Text fw={700} size="lg" c="green.8">
-            DailyCost
+            Les Courses !
           </Text>
         </Group>
       </UnstyledButton>

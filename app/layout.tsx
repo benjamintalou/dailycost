@@ -9,13 +9,13 @@ import "@mantine/core/styles.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
 
 export const metadata: Metadata = {
-  title: "DailyCost",
+  title: "Les Courses !",
   description: "Suivi des courses quotidiennes",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "DailyCost",
+    title: "Les Courses !",
   },
   icons: {
     apple: "/icons/apple-touch-icon.png",
