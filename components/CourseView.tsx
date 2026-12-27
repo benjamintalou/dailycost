@@ -14,6 +14,7 @@ import {
   Button,
   Checkbox,
   Group,
+  Menu,
   Modal,
   NumberInput,
   Paper,
@@ -22,7 +23,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { IconPlus, IconTrash } from "@/components/icons";
+import { IconCart, IconDots, IconPlus, IconTrash } from "@/components/icons";
 import { centsToEuros, eurosToCents, formatCents, formatDate } from "@/lib/format";
 import {
   checkedTotal,
@@ -269,7 +270,7 @@ export function CourseView({ entry, month, catalog }: Props) {
   const checkedCount = course.items.filter((it) => it.checked).length;
 
   return (
-    <Stack gap="md" pb={live ? 240 : 0}>
+    <Stack gap="md" pb={live ? 200 : 0}>
       <Group justify="space-between" align="flex-start">
         <div>
           <Title order={2}>{course.store}</Title>
@@ -278,9 +279,42 @@ export function CourseView({ entry, month, catalog }: Props) {
             {course.buyer ? ` · par ${course.buyer}` : ""}
           </Text>
         </div>
-        <Badge size="lg" color={live ? "blue" : "green"} variant="light">
-          {live ? "Prévue" : "Effectuée"}
-        </Badge>
+        <Group gap={4} align="center">
+          <Badge size="lg" color={live ? "blue" : "green"} variant="light">
+            {live ? "Prévue" : "Effectuée"}
+          </Badge>
+          <Menu position="bottom-end" withinPortal>
+            <Menu.Target>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size={38}
+                aria-label="Plus d'actions"
+              >
+                <IconDots size={20} />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              {!live && (
+                <Menu.Item
+                  leftSection={<IconCart size={16} />}
+                  onClick={doReopen}
+                  disabled={busy}
+                >
+                  Rouvrir la course
+                </Menu.Item>
+              )}
+              <Menu.Item
+                color="red"
+                leftSection={<IconTrash size={16} />}
+                onClick={doDelete}
+                disabled={busy}
+              >
+                Supprimer la course
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+        </Group>
       </Group>
 
       {pendingSync && (
@@ -457,31 +491,18 @@ export function CourseView({ entry, month, catalog }: Props) {
               <b>{formatCents(currentTotal)}</b>
             </Text>
           </Group>
-          <Group grow>
-            <Button
-              size="md"
-              onClick={() => {
-                setCloseTotal(centsToEuros(currentTotal));
-                setCloseOpen(true);
-              }}
-            >
-              Clôturer la course
-            </Button>
-            <Button size="md" variant="subtle" color="red" onClick={doDelete} loading={busy}>
-              Supprimer
-            </Button>
-          </Group>
+          <Button
+            size="md"
+            fullWidth
+            onClick={() => {
+              setCloseTotal(centsToEuros(currentTotal));
+              setCloseOpen(true);
+            }}
+          >
+            Clôturer la course
+          </Button>
         </Paper>
-      ) : (
-        <Group grow>
-          <Button variant="light" onClick={doReopen} loading={busy}>
-            Rouvrir
-          </Button>
-          <Button variant="subtle" color="red" onClick={doDelete} loading={busy}>
-            Supprimer
-          </Button>
-        </Group>
-      )}
+      ) : null}
 
       <Modal
         opened={closeOpen}
