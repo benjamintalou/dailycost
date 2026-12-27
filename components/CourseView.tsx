@@ -175,7 +175,7 @@ export function CourseView({ entry, month, catalog }: Props) {
           name: trimmed,
           quantity: 1,
           estimatedPrice: price,
-          checked: live,
+          checked: false,
           actualPrice: null,
         },
       ],
