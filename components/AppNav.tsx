@@ -28,6 +28,24 @@ export function AppHeader() {
     router.refresh();
   }
 
+  async function clearAppCache() {
+    try {
+      if ("serviceWorker" in navigator) {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(registrations.map((r) => r.unregister()));
+      }
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((key) => caches.delete(key)));
+      }
+      localStorage.clear();
+      sessionStorage.clear();
+    } finally {
+      // Rechargement complet : vide aussi le cache du routeur Next
+      window.location.replace("/");
+    }
+  }
+
   return (
     <Group
       justify="space-between"
@@ -41,7 +59,11 @@ export function AppHeader() {
         zIndex: 100,
       }}
     >
-      <UnstyledButton component={Link} href="/">
+      <UnstyledButton
+        onClick={clearAppCache}
+        aria-label="Vider le cache et recharger l'application"
+        title="Vider le cache et recharger l'application"
+      >
         <Group gap={8}>
           <span style={{ color: "var(--mantine-color-green-8)", display: "flex" }}>
             <IconCart size={22} />
