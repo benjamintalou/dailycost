@@ -52,6 +52,16 @@ export function CourseView({ entry, month, catalog }: Props) {
 
   const live = course.status === "prevue";
 
+  // Adopte la version serveur quand elle est plus récente que l'état local
+  // (router.refresh, retour de navigation) et qu'aucune édition locale n'attend.
+  const [prevEntry, setPrevEntry] = useState(entry);
+  if (entry !== prevEntry) {
+    setPrevEntry(entry);
+    if (!pendingSync && entry.updatedAt > course.updatedAt) {
+      setCourse(entry);
+    }
+  }
+
   // Restaure un brouillon local plus récent que la version serveur (hors-ligne).
   useEffect(() => {
     try {
@@ -88,8 +98,11 @@ export function CourseView({ entry, month, catalog }: Props) {
         }),
       });
       if (!res.ok) throw new Error();
-      localStorage.removeItem(draftKey(current.id));
-      setPendingSync(false);
+      // Ne solde le brouillon que si aucune édition n'est survenue entre-temps.
+      if (courseRef.current.updatedAt === current.updatedAt) {
+        localStorage.removeItem(draftKey(current.id));
+        setPendingSync(false);
+      }
     } catch {
       setPendingSync(true);
     }
@@ -131,6 +144,22 @@ export function CourseView({ entry, month, catalog }: Props) {
   );
   const [newName, setNewName] = useState("");
 
+  // Changer de magasin ré-estime les articles au prix connu pour ce magasin
+  // (uniquement tant que la course n'est pas effectuée : ensuite l'estimation
+  // est un historique qu'on ne réécrit pas).
+  function changeStore(store: string) {
+    const items = live
+      ? courseRef.current.items.map((it) => {
+          const product = productByName.get(it.name.trim().toLowerCase());
+          const price = product?.byStore[store];
+          return price !== undefined && price > 0
+            ? { ...it, estimatedPrice: price }
+            : it;
+        })
+      : courseRef.current.items;
+    mutate({ store, items });
+  }
+
   function addItem(name: string) {
     const trimmed = name.trim();
     if (!trimmed) return;
@@ -163,6 +192,9 @@ export function CourseView({ entry, month, catalog }: Props) {
     if (!Number.isFinite(total) || total < 0) return;
     setBusy(true);
     setError(null);
+    // Annule la synchro différée : partie après la clôture, elle écraserait
+    // le statut et le total réel avec l'état d'avant clôture.
+    if (syncTimer.current) clearTimeout(syncTimer.current);
     try {
       const res = await fetch(`/api/entries/${course.id}`, {
         method: "PUT",
@@ -180,7 +212,10 @@ export function CourseView({ entry, month, catalog }: Props) {
         }),
       });
       if (!res.ok) throw new Error();
+      const data = await res.json();
       localStorage.removeItem(draftKey(course.id));
+      setPendingSync(false);
+      if (data?.entry) setCourse(data.entry as CourseEntry);
       setCloseOpen(false);
       router.refresh();
     } catch {
@@ -192,12 +227,16 @@ export function CourseView({ entry, month, catalog }: Props) {
 
   async function doReopen() {
     setBusy(true);
+    if (syncTimer.current) clearTimeout(syncTimer.current);
     try {
-      await fetch(`/api/entries/${course.id}`, {
+      const res = await fetch(`/api/entries/${course.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ month, reopen: true, entry: {} }),
       });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      if (data?.entry) setCourse(data.entry as CourseEntry);
       router.refresh();
     } catch {
       setError("Impossible de rouvrir : vérifiez la connexion et réessayez.");
@@ -209,6 +248,7 @@ export function CourseView({ entry, month, catalog }: Props) {
   async function doDelete() {
     if (!window.confirm("Supprimer définitivement cette course ?")) return;
     setBusy(true);
+    if (syncTimer.current) clearTimeout(syncTimer.current);
     try {
       const res = await fetch(`/api/entries/${course.id}?month=${month}`, {
         method: "DELETE",
@@ -286,7 +326,7 @@ export function CourseView({ entry, month, catalog }: Props) {
           label="Magasin"
           data={catalog.stores}
           value={course.store}
-          onChange={(v) => mutate({ store: v })}
+          onChange={changeStore}
         />
         <TextInput
           label="Date"

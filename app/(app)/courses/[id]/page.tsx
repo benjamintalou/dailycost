@@ -27,9 +27,23 @@ export default async function EntryPage({
     if (!found) notFound();
 
     if (found.entry.type === "course") {
-      return <CourseView entry={found.entry} month={found.month} catalog={catalog} />;
+      return (
+        <CourseView
+          key={found.entry.id}
+          entry={found.entry}
+          month={found.month}
+          catalog={catalog}
+        />
+      );
     }
-    return <DepenseView entry={found.entry} month={found.month} catalog={catalog} />;
+    return (
+      <DepenseView
+        key={found.entry.id}
+        entry={found.entry}
+        month={found.month}
+        catalog={catalog}
+      />
+    );
   } catch (err) {
     if (err instanceof DriveError) return <DriveAlert message={err.message} />;
     throw err;
