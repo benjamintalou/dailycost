@@ -1,4 +1,15 @@
-import { Badge, Group, Paper, Stack, Table, Text, Title } from "@mantine/core";
+import {
+  Badge,
+  Group,
+  Paper,
+  Stack,
+  Table,
+  TableTbody,
+  TableTd,
+  TableTr,
+  Text,
+  Title,
+} from "@mantine/core";
 import { DriveAlert } from "@/components/DriveAlert";
 import { LinkCard } from "@/components/LinkCard";
 import { DriveError } from "@/lib/drive";
@@ -115,13 +126,13 @@ export default async function HistoryPage() {
           </Text>
         ) : (
           <Table verticalSpacing={6}>
-            <Table.Tbody>
+            <TableTbody>
               {weeks.map((w) => {
                 const over = budget.weekly !== null && w.total > budget.weekly;
                 return (
-                  <Table.Tr key={w.key}>
-                    <Table.Td>Semaine du {formatDate(w.key)}</Table.Td>
-                    <Table.Td style={{ textAlign: "right" }}>
+                  <TableTr key={w.key}>
+                    <TableTd>Semaine du {formatDate(w.key)}</TableTd>
+                    <TableTd style={{ textAlign: "right" }}>
                       <Text fw={600} c={over ? "red.7" : undefined} component="span">
                         {formatCents(w.total)}
                       </Text>
@@ -130,11 +141,11 @@ export default async function HistoryPage() {
                           budget {formatCents(budget.weekly)}
                         </Text>
                       )}
-                    </Table.Td>
-                  </Table.Tr>
+                    </TableTd>
+                  </TableTr>
                 );
               })}
-            </Table.Tbody>
+            </TableTbody>
           </Table>
         )}
       </Paper>
