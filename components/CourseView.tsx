@@ -368,7 +368,7 @@ export function CourseView({ entry, month, catalog }: Props) {
                   {item.name}
                 </Text>
                 <Text size="xs" c="dimmed">
-                  estimé {formatCents(item.estimatedPrice)} / u
+                  estimé {formatCents(item.actualPrice ?? item.estimatedPrice)} / u
                 </Text>
               </div>
               <NumberInput

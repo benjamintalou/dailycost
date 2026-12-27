@@ -91,11 +91,12 @@ export type Catalog = {
   buyers: string[];
 };
 
+/** Estimation : prix réel s'il est saisi, sinon prix estimé, pour chaque ligne. */
 export function estimatedTotal(course: Pick<CourseEntry, "items">): number {
-  return course.items.reduce(
-    (sum, it) => sum + Math.round(it.quantity * it.estimatedPrice),
-    0,
-  );
+  return course.items.reduce((sum, it) => {
+    const unit = it.actualPrice ?? it.estimatedPrice;
+    return sum + Math.round(it.quantity * unit);
+  }, 0);
 }
 
 /** Total courant en magasin : lignes cochées, au prix réel si saisi, sinon estimé. */
