@@ -269,7 +269,7 @@ export function CourseView({ entry, month, catalog }: Props) {
   const checkedCount = course.items.filter((it) => it.checked).length;
 
   return (
-    <Stack gap="md" pb={live ? 120 : 0}>
+    <Stack gap="md" pb={live ? 240 : 0}>
       <Group justify="space-between" align="flex-start">
         <div>
           <Title order={2}>{course.store}</Title>
@@ -441,7 +441,7 @@ export function CourseView({ entry, month, catalog }: Props) {
           radius="md"
           style={{
             position: "fixed",
-            bottom: 64,
+            bottom: "calc(64px + env(safe-area-inset-bottom))",
             left: 8,
             right: 8,
             zIndex: 99,
