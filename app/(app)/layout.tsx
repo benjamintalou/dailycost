@@ -5,10 +5,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
       <AppHeader />
+      {/* pas de py : les props Mantine écrasent le style inline, le paddingBottom sauterait */}
       <Container
         size="sm"
         px="md"
-        py="md"
+        pt="md"
         style={{ paddingBottom: "calc(96px + env(safe-area-inset-bottom))" }}
       >
         {children}
