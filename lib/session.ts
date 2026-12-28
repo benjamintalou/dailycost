@@ -13,7 +13,7 @@ function secretKey(): Uint8Array {
 }
 
 export async function createSessionToken(): Promise<string> {
-  return new SignJWT({ app: "kaba" })
+  return new SignJWT({ app: "cabascope" })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${SESSION_MAX_AGE}s`)

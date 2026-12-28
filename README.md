@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="public/icons/icon-192.png" alt="Kaba" width="96" height="96" />
+<img src="public/icons/icon-192.png" alt="Le Cabascope" width="96" height="96" />
 
-# Kaba
+# Le Cabascope
 
 **Vos courses, du caddie au bilan — sans base de données.**
 
 Préparez votre liste, cochez en magasin, clôturez au ticket de caisse :
-Kaba compare l'estimé au réel et tient vos comptes du mois,
+Le Cabascope compare l'estimé au réel et tient vos comptes du mois,
 avec vos données stockées en JSON sur votre propre Google Drive.
 
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)

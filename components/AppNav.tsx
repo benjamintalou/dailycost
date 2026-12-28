@@ -69,7 +69,7 @@ export function AppHeader() {
             <IconCart size={22} />
           </span>
           <Text fw={700} size="lg" c="green.8">
-            Kaba
+            Le Cabascope
           </Text>
         </Group>
       </UnstyledButton>

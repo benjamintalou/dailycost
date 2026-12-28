@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Kaba",
-    short_name: "Kaba",
+    name: "Le Cabascope",
+    short_name: "Cabascope",
     description: "Suivi des courses quotidiennes",
     lang: "fr",
     start_url: "/",

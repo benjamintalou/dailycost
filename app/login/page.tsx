@@ -41,7 +41,7 @@ export default function LoginPage() {
   return (
     <Container size={420} pt={80}>
       <Stack align="center" gap="xs" mb="lg">
-        <Title order={1}>Kaba</Title>
+        <Title order={1}>Le Cabascope</Title>
         <Text c="dimmed">Suivi des courses quotidiennes</Text>
       </Stack>
       <Paper withBorder shadow="sm" p="lg" radius="md">
