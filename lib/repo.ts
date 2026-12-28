@@ -48,6 +48,28 @@ async function saveProducts(file: ProductsFile): Promise<void> {
   await writeJsonFile(PRODUCTS_FILE, file);
 }
 
+export type RenameProductResult = "ok" | "not_found" | "conflict";
+
+/**
+ * Renomme un produit du catalogue. Refuse un nom déjà porté par un autre
+ * produit (comparaison insensible à la casse, comme updateCatalogFromCourse).
+ */
+export async function renameProduct(id: string, rawName: string): Promise<RenameProductResult> {
+  const name = rawName.trim();
+  const file = await getProducts();
+  const product = file.products.find((p) => p.id === id);
+  if (!product) return "not_found";
+  const key = name.toLowerCase();
+  if (file.products.some((p) => p.id !== id && p.name.toLowerCase() === key)) {
+    return "conflict";
+  }
+  if (product.name !== name) {
+    product.name = name;
+    await saveProducts(file);
+  }
+  return "ok";
+}
+
 /**
  * Catalogue minimal pour l'autocomplete côté client.
  * Magasins : dérivés des produits + des entrées du mois demandé et du précédent.

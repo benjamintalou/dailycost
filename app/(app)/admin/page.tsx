@@ -1,9 +1,11 @@
 import { cookies } from "next/headers";
+import { Stack } from "@mantine/core";
 import { AdminPanel } from "@/components/AdminPanel";
+import { ProductsTable, type ProductRow } from "@/components/ProductsTable";
 import { driveFolderPath } from "@/lib/env";
 import { DriveError, isDriveConfigured, resolveDataFolderId } from "@/lib/drive";
 import { centsToEuros } from "@/lib/format";
-import { getSettings } from "@/lib/repo";
+import { getProducts, getSettings } from "@/lib/repo";
 import { ONE_TIME_TOKEN_COOKIE } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +31,7 @@ export default async function AdminPage({
   let driveMessage: string | null = null;
   let folderFound = false;
   let budget = { monthlyEuros: null as number | null, weeklyEuros: null as number | null };
+  let products: ProductRow[] = [];
 
   if (configured) {
     try {
@@ -36,7 +39,12 @@ export default async function AdminPage({
       driveOk = true;
       folderFound = folderId !== null;
       if (folderFound) {
-        const settings = await getSettings();
+        const [settings, productsFile] = await Promise.all([getSettings(), getProducts()]);
+        products = productsFile.products.map((p) => ({
+          id: p.id,
+          name: p.name,
+          lastPrice: p.lastPrice,
+        }));
         budget = {
           monthlyEuros:
             settings.budget.monthly !== null ? centsToEuros(settings.budget.monthly) : null,
@@ -51,17 +59,20 @@ export default async function AdminPage({
   }
 
   return (
-    <AdminPanel
-      configured={configured}
-      driveOk={driveOk}
-      driveMessage={driveMessage}
-      folderPath={driveFolderPath()}
-      folderFound={folderFound}
-      oneTimeToken={oneTimeToken}
-      oauthError={
-        oauth_error ? (OAUTH_ERRORS[oauth_error] ?? `Erreur : ${oauth_error}`) : null
-      }
-      budget={budget}
-    />
+    <Stack gap="lg">
+      <AdminPanel
+        configured={configured}
+        driveOk={driveOk}
+        driveMessage={driveMessage}
+        folderPath={driveFolderPath()}
+        folderFound={folderFound}
+        oneTimeToken={oneTimeToken}
+        oauthError={
+          oauth_error ? (OAUTH_ERRORS[oauth_error] ?? `Erreur : ${oauth_error}`) : null
+        }
+        budget={budget}
+      />
+      {products.length > 0 && <ProductsTable products={products} />}
+    </Stack>
   );
 }
