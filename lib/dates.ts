@@ -70,6 +70,19 @@ export function statsMonthRange(month: string): { start: string; end: string } {
   return { start: addDays(firstSunday, -6), end: lastSunday };
 }
 
+/** Nombre de semaines (4 ou 5) du mois statistique "YYYY-MM". */
+export function statsMonthWeekCount(month: string): number {
+  const { start, end } = statsMonthRange(month);
+  const toDate = (iso: string) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  };
+  const days = Math.round(
+    (toDate(end).getTime() - toDate(start).getTime()) / 86_400_000,
+  );
+  return (days + 1) / 7;
+}
+
 /** "2026-12" -> mois précédent "2026-11" */
 export function previousMonth(month: string): string {
   const [y, m] = month.split("-").map(Number);

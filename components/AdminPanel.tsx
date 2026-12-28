@@ -33,7 +33,6 @@ export function AdminPanel(props: Props) {
   const [creating, setCreating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
-  const [monthly, setMonthly] = useState<number | string>(props.budget.monthlyEuros ?? "");
   const [weekly, setWeekly] = useState<number | string>(props.budget.weeklyEuros ?? "");
 
   async function createFolder() {
@@ -60,7 +59,7 @@ export function AdminPanel(props: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           budget: {
-            monthly: monthly === "" ? null : eurosToCents(Number(monthly)),
+            monthly: null,
             weekly: weekly === "" ? null : eurosToCents(Number(weekly)),
           },
         }),
@@ -170,19 +169,11 @@ export function AdminPanel(props: Props) {
           <Stack gap="sm">
             <Text fw={600}>Budget cible</Text>
             <Text size="sm" c="dimmed">
-              Laissez vide pour ne pas suivre de budget. Le mois regroupe des
-              semaines entières (lundi-dimanche) : chaque semaine compte dans
-              le mois où tombe son dimanche.
+              Laissez vide pour ne pas suivre de budget. Seul le budget
+              hebdomadaire est utilisé : le mois regroupe des semaines
+              entières (lundi-dimanche), son budget est donc le budget hebdo
+              × son nombre de semaines (4 ou 5).
             </Text>
-            <NumberInput
-              label="Budget mensuel (€)"
-              placeholder="ex. 500"
-              min={0}
-              decimalScale={2}
-              decimalSeparator=","
-              value={monthly}
-              onChange={setMonthly}
-            />
             <NumberInput
               label="Budget hebdomadaire (€)"
               placeholder="ex. 120"
@@ -191,6 +182,15 @@ export function AdminPanel(props: Props) {
               decimalSeparator=","
               value={weekly}
               onChange={setWeekly}
+            />
+            <NumberInput
+              label="Budget mensuel (€)"
+              description="Déduit du budget hebdomadaire selon le nombre de semaines du mois"
+              placeholder={
+                weekly === "" ? "—" : `${Number(weekly) * 4} à ${Number(weekly) * 5}`
+              }
+              disabled
+              value=""
             />
             <Group>
               <Button type="submit" loading={saving} disabled={!props.driveOk}>

@@ -11,6 +11,7 @@ import {
   previousMonth,
   statsMonthOf,
   statsMonthRange,
+  statsMonthWeekCount,
   sundayOf,
 } from "@/lib/dates";
 import { DriveError } from "@/lib/drive";
@@ -68,6 +69,10 @@ export default async function HomePage() {
   const today = todayIso();
   const monday = mondayOf(today);
   const monthRange = statsMonthRange(statsMonth);
+  const monthWeeks = statsMonthWeekCount(statsMonth);
+  // Seul le budget hebdomadaire fait foi : le budget du mois en découle,
+  // selon son nombre de semaines (4 ou 5).
+  const monthBudget = budget.weekly !== null ? budget.weekly * monthWeeks : null;
 
   const monthTotal = entries
     .filter((e) => statsMonthOf(e.date) === statsMonth)
@@ -93,9 +98,9 @@ export default async function HomePage() {
         />
         <StatCard
           label={formatMonth(statsMonth)}
-          sublabel={formatPeriod(monthRange.start, monthRange.end)}
+          sublabel={`${formatPeriod(monthRange.start, monthRange.end)} · ${monthWeeks} semaines`}
           total={monthTotal}
-          budget={budget.monthly}
+          budget={monthBudget}
         />
       </Group>
 

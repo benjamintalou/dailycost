@@ -12,7 +12,13 @@ import {
 } from "@mantine/core";
 import { DriveAlert } from "@/components/DriveAlert";
 import { LinkCard } from "@/components/LinkCard";
-import { monthOf, statsMonthOf, statsMonthRange, sundayOf } from "@/lib/dates";
+import {
+  monthOf,
+  statsMonthOf,
+  statsMonthRange,
+  statsMonthWeekCount,
+  sundayOf,
+} from "@/lib/dates";
 import { DriveError } from "@/lib/drive";
 import { formatCents, formatDate, formatMonth, formatPeriod } from "@/lib/format";
 import { getAllEntries, getSettings } from "@/lib/repo";
@@ -105,6 +111,7 @@ export default async function HistoryPage() {
       return {
         month,
         range: statsMonthRange(month),
+        weeks: statsMonthWeekCount(month),
         entries: entries
           .slice()
           .sort((a, b) => (a.date < b.date ? 1 : -1)),
@@ -171,18 +178,21 @@ export default async function HistoryPage() {
         <Text c="dimmed">Aucun achat enregistré pour le moment.</Text>
       )}
 
-      {months.map(({ month, range, entries, total, count }) => (
+      {months.map(({ month, range, weeks: weekCount, entries, total, count }) => (
         <Stack key={month} gap="xs">
           <Group justify="space-between" align="baseline">
             <Title order={4}>{formatMonth(month)}</Title>
             <Group gap="xs">
-              <BudgetBadge total={total} budget={budget.monthly} />
+              <BudgetBadge
+                total={total}
+                budget={budget.weekly !== null ? budget.weekly * weekCount : null}
+              />
               <Text fw={700}>{formatCents(total)}</Text>
             </Group>
           </Group>
           <Text size="xs" c="dimmed" mt={-8}>
-            {formatPeriod(range.start, range.end)} · {count} achat
-            {count > 1 ? "s" : ""}
+            {formatPeriod(range.start, range.end)} · {weekCount} semaines ·{" "}
+            {count} achat{count > 1 ? "s" : ""}
           </Text>
           {entries.map((e) => (
             <EntryRow key={e.id} entry={e} />
