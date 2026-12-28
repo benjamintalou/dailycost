@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="public/icons/icon-192.png" alt="DailyCost" width="96" height="96" />
+<img src="public/icons/icon-192.png" alt="Kaba" width="96" height="96" />
 
-# DailyCost
+# Kaba
 
 **Vos courses, du caddie au bilan — sans base de données.**
 
 Préparez votre liste, cochez en magasin, clôturez au ticket de caisse :
-DailyCost compare l'estimé au réel et tient vos comptes du mois,
+Kaba compare l'estimé au réel et tient vos comptes du mois,
 avec vos données stockées en JSON sur votre propre Google Drive.
 
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)

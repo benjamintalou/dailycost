@@ -206,7 +206,7 @@ export async function writeJsonFile(name: string, data: unknown): Promise<void> 
     return;
   }
   const folderId = await requireDataFolderId();
-  const boundary = "dailycost-boundary";
+  const boundary = "kaba-boundary";
   const multipart =
     `--${boundary}\r\n` +
     `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
