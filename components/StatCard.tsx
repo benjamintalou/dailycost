@@ -3,10 +3,12 @@ import { formatCents } from "@/lib/format";
 
 export function StatCard({
   label,
+  sublabel,
   total,
   budget,
 }: {
   label: string;
+  sublabel?: string;
   total: number;
   budget: number | null;
 }) {
@@ -16,6 +18,11 @@ export function StatCard({
       <Text size="sm" c="dimmed">
         {label}
       </Text>
+      {sublabel && (
+        <Text size="xs" c="dimmed">
+          {sublabel}
+        </Text>
+      )}
       <Text size="xl" fw={700} c={budget === null ? undefined : over ? "red.7" : "green.7"}>
         {formatCents(total)}
       </Text>

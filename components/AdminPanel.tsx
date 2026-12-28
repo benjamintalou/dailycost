@@ -170,7 +170,9 @@ export function AdminPanel(props: Props) {
           <Stack gap="sm">
             <Text fw={600}>Budget cible</Text>
             <Text size="sm" c="dimmed">
-              Laissez vide pour ne pas suivre de budget.
+              Laissez vide pour ne pas suivre de budget. Le mois regroupe des
+              semaines entières (lundi-dimanche) : chaque semaine compte dans
+              le mois où tombe son dimanche.
             </Text>
             <NumberInput
               label="Budget mensuel (€)"

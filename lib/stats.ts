@@ -1,7 +1,8 @@
 // Bilans minimaux : total dépensé par mois et par semaine (lundi-dimanche),
-// comparé au budget cible éventuel.
+// comparé au budget cible éventuel. Les mois regroupent des semaines
+// entières : chaque semaine compte dans le mois où tombe son dimanche.
 
-import { mondayOf, monthOf } from "./dates";
+import { mondayOf, statsMonthOf } from "./dates";
 import { entryAmount, type Entry } from "./types";
 
 export type PeriodTotal = {
@@ -26,7 +27,7 @@ function totalsBy(entries: Entry[], keyOf: (date: string) => string): PeriodTota
 }
 
 export function monthlyTotals(entries: Entry[]): PeriodTotal[] {
-  return totalsBy(entries, monthOf);
+  return totalsBy(entries, statsMonthOf);
 }
 
 export function weeklyTotals(entries: Entry[]): PeriodTotal[] {

@@ -30,6 +30,11 @@ export function formatDate(iso: string): string {
   return dateFmt.format(new Date(y, m - 1, d));
 }
 
+/** ("2026-12-28", "2027-01-03") -> "Du 28/12/2026 au 03/01/2027" */
+export function formatPeriod(startIso: string, endIso: string): string {
+  return `Du ${formatDate(startIso)} au ${formatDate(endIso)}`;
+}
+
 const monthFmt = new Intl.DateTimeFormat("fr-FR", {
   month: "long",
   year: "numeric",

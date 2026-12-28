@@ -12,8 +12,9 @@ import {
 } from "@mantine/core";
 import { DriveAlert } from "@/components/DriveAlert";
 import { LinkCard } from "@/components/LinkCard";
+import { monthOf, statsMonthOf, statsMonthRange, sundayOf } from "@/lib/dates";
 import { DriveError } from "@/lib/drive";
-import { formatCents, formatDate, formatMonth } from "@/lib/format";
+import { formatCents, formatDate, formatMonth, formatPeriod } from "@/lib/format";
 import { getAllEntries, getSettings } from "@/lib/repo";
 import { weeklyTotals } from "@/lib/stats";
 import {
@@ -37,11 +38,11 @@ function BudgetBadge({ total, budget }: { total: number; budget: number | null }
   );
 }
 
-function EntryRow({ entry, month }: { entry: Entry; month: string }) {
+function EntryRow({ entry }: { entry: Entry }) {
   const amount = entryAmount(entry);
   const isPending = entry.type === "course" && entry.status === "prevue";
   return (
-    <LinkCard href={`/courses/${entry.id}?m=${month}`} padding="sm">
+    <LinkCard href={`/courses/${entry.id}?m=${monthOf(entry.date)}`} padding="sm">
       <Group justify="space-between" wrap="nowrap">
         <div style={{ minWidth: 0 }}>
           <Text fw={600} truncate>
@@ -88,11 +89,22 @@ export default async function HistoryPage() {
     .sort((a, b) => (a.date < b.date ? -1 : 1));
   const weeks = weeklyTotals(all).slice(0, 8);
 
-  const months = [...byMonth.entries()]
+  // Regroupement par mois statistique : semaines entières (lundi-dimanche),
+  // chaque semaine comptant dans le mois où tombe son dimanche.
+  const byStatsMonth = new Map<string, Entry[]>();
+  for (const e of all) {
+    const key = statsMonthOf(e.date);
+    const list = byStatsMonth.get(key) ?? [];
+    list.push(e);
+    byStatsMonth.set(key, list);
+  }
+
+  const months = [...byStatsMonth.entries()]
     .map(([month, entries]) => {
       const done = entries.filter((e) => entryAmount(e) !== null);
       return {
         month,
+        range: statsMonthRange(month),
         entries: entries
           .slice()
           .sort((a, b) => (a.date < b.date ? 1 : -1)),
@@ -111,15 +123,20 @@ export default async function HistoryPage() {
         <Stack gap="xs">
           <Title order={4}>À venir</Title>
           {pending.map((e) => (
-            <EntryRow key={e.id} entry={e} month={e.date.slice(0, 7)} />
+            <EntryRow key={e.id} entry={e} />
           ))}
         </Stack>
       )}
 
       <Paper withBorder p="md" radius="md">
-        <Title order={4} mb="xs">
+        <Title order={4} mb={4}>
           Par semaine
         </Title>
+        <Text size="xs" c="dimmed" mb="xs">
+          Semaines du lundi au dimanche. Chaque semaine compte dans le mois où
+          tombe son dimanche : la semaine du 28/12 au 03/01 appartient à
+          janvier.
+        </Text>
         {weeks.length === 0 ? (
           <Text c="dimmed" size="sm">
             Aucune dépense enregistrée.
@@ -131,7 +148,7 @@ export default async function HistoryPage() {
                 const over = budget.weekly !== null && w.total > budget.weekly;
                 return (
                   <TableTr key={w.key}>
-                    <TableTd>Semaine du {formatDate(w.key)}</TableTd>
+                    <TableTd>{formatPeriod(w.key, sundayOf(w.key))}</TableTd>
                     <TableTd style={{ textAlign: "right" }}>
                       <Text fw={600} c={over ? "red.7" : undefined} component="span">
                         {formatCents(w.total)}
@@ -154,7 +171,7 @@ export default async function HistoryPage() {
         <Text c="dimmed">Aucun achat enregistré pour le moment.</Text>
       )}
 
-      {months.map(({ month, entries, total, count }) => (
+      {months.map(({ month, range, entries, total, count }) => (
         <Stack key={month} gap="xs">
           <Group justify="space-between" align="baseline">
             <Title order={4}>{formatMonth(month)}</Title>
@@ -164,10 +181,11 @@ export default async function HistoryPage() {
             </Group>
           </Group>
           <Text size="xs" c="dimmed" mt={-8}>
-            {count} achat{count > 1 ? "s" : ""}
+            {formatPeriod(range.start, range.end)} · {count} achat
+            {count > 1 ? "s" : ""}
           </Text>
           {entries.map((e) => (
-            <EntryRow key={e.id} entry={e} month={month} />
+            <EntryRow key={e.id} entry={e} />
           ))}
         </Stack>
       ))}

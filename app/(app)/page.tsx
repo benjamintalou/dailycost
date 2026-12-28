@@ -3,9 +3,24 @@ import { DriveAlert } from "@/components/DriveAlert";
 import { LinkButton } from "@/components/LinkButton";
 import { LinkCard } from "@/components/LinkCard";
 import { StatCard } from "@/components/StatCard";
-import { currentMonth, mondayOf, monthOf, previousMonth } from "@/lib/dates";
+import {
+  currentMonth,
+  currentStatsMonth,
+  mondayOf,
+  monthOf,
+  previousMonth,
+  statsMonthOf,
+  statsMonthRange,
+  sundayOf,
+} from "@/lib/dates";
 import { DriveError } from "@/lib/drive";
-import { formatCents, formatDate, todayIso } from "@/lib/format";
+import {
+  formatCents,
+  formatDate,
+  formatMonth,
+  formatPeriod,
+  todayIso,
+} from "@/lib/format";
 import { getMonthEntries, getSettings } from "@/lib/repo";
 import {
   entryAmount,
@@ -24,15 +39,27 @@ export default async function HomePage() {
   };
   let driveError: string | null = null;
 
-  const month = currentMonth();
+  // Mois statistique : semaines entières (lundi-dimanche), rattachées au
+  // mois où tombe leur dimanche. Le 28/12/2026 appartient donc à janvier 2027.
+  const statsMonth = currentStatsMonth();
+  const civilMonth = currentMonth();
+  // Fichiers stockés par mois civil : le mois statistique peut déborder sur
+  // le mois civil voisin, on charge donc tous les mois concernés.
+  const monthsToLoad = [
+    ...new Set([
+      civilMonth,
+      previousMonth(civilMonth),
+      statsMonth,
+      previousMonth(statsMonth),
+    ]),
+  ];
   try {
-    const [settings, current, previous] = await Promise.all([
+    const [settings, ...monthFiles] = await Promise.all([
       getSettings(),
-      getMonthEntries(month),
-      getMonthEntries(previousMonth(month)),
+      ...monthsToLoad.map((m) => getMonthEntries(m)),
     ]);
     budget = settings.budget;
-    entries = [...current, ...previous];
+    entries = monthFiles.flat();
   } catch (err) {
     if (err instanceof DriveError) driveError = err.message;
     else throw err;
@@ -40,9 +67,10 @@ export default async function HomePage() {
 
   const today = todayIso();
   const monday = mondayOf(today);
+  const monthRange = statsMonthRange(statsMonth);
 
   const monthTotal = entries
-    .filter((e) => monthOf(e.date) === month)
+    .filter((e) => statsMonthOf(e.date) === statsMonth)
     .reduce((sum, e) => sum + (entryAmount(e) ?? 0), 0);
   const weekTotal = entries
     .filter((e) => mondayOf(e.date) === monday)
@@ -57,8 +85,18 @@ export default async function HomePage() {
       {driveError && <DriveAlert message={driveError} />}
 
       <Group gap="md" grow>
-        <StatCard label="Cette semaine" total={weekTotal} budget={budget.weekly} />
-        <StatCard label="Ce mois" total={monthTotal} budget={budget.monthly} />
+        <StatCard
+          label="Cette semaine"
+          sublabel={formatPeriod(monday, sundayOf(today))}
+          total={weekTotal}
+          budget={budget.weekly}
+        />
+        <StatCard
+          label={formatMonth(statsMonth)}
+          sublabel={formatPeriod(monthRange.start, monthRange.end)}
+          total={monthTotal}
+          budget={budget.monthly}
+        />
       </Group>
 
       <Group grow>
