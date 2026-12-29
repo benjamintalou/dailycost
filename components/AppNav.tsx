@@ -15,7 +15,7 @@ import {
 const tabs = [
   { href: "/", label: "Accueil", Icon: IconHome },
   { href: "/new", label: "Nouveau", Icon: IconPlus },
-  { href: "/history", label: "Historique", Icon: IconCalendar },
+  { href: "/history", label: "Aperçu", Icon: IconCalendar },
   { href: "/admin", label: "Admin", Icon: IconGear },
 ];
 
