@@ -39,6 +39,11 @@ export function mondayOf(dateIso: string): string {
   return toIso(date);
 }
 
+/** Lundi (ISO YYYY-MM-DD) de la semaine courante. */
+export function currentWeek(): string {
+  return mondayOf(toIso(new Date()));
+}
+
 /** Dimanche (ISO YYYY-MM-DD) de la semaine contenant la date donnée. */
 export function sundayOf(dateIso: string): string {
   return addDays(mondayOf(dateIso), 6);

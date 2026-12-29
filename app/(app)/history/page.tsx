@@ -1,28 +1,19 @@
 import {
-  Badge,
+  Accordion,
+  AccordionControl,
+  AccordionItem,
+  AccordionPanel,
   Group,
-  Paper,
   Stack,
-  Table,
-  TableTbody,
-  TableTd,
-  TableTr,
   Text,
   Title,
 } from "@mantine/core";
 import { DriveAlert } from "@/components/DriveAlert";
 import { LinkCard } from "@/components/LinkCard";
-import {
-  monthOf,
-  statsMonthOf,
-  statsMonthRange,
-  statsMonthWeekCount,
-  sundayOf,
-} from "@/lib/dates";
+import { currentWeek, mondayOf, monthOf, sundayOf } from "@/lib/dates";
 import { DriveError } from "@/lib/drive";
-import { formatCents, formatDate, formatMonth, formatPeriod } from "@/lib/format";
+import { formatCents, formatDate, formatPeriod } from "@/lib/format";
 import { getAllEntries, getSettings } from "@/lib/repo";
-import { weeklyTotals } from "@/lib/stats";
 import {
   entryAmount,
   estimatedTotal,
@@ -31,18 +22,6 @@ import {
 } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
-
-function BudgetBadge({ total, budget }: { total: number; budget: number | null }) {
-  if (budget === null) return null;
-  const over = total > budget;
-  return (
-    <Badge color={over ? "red" : "green"} variant="light">
-      {over
-        ? `+${formatCents(total - budget)} / budget ${formatCents(budget)}`
-        : `sous budget (${formatCents(budget)})`}
-    </Badge>
-  );
-}
 
 function EntryRow({ entry }: { entry: Entry }) {
   const amount = entryAmount(entry);
@@ -73,6 +52,11 @@ function EntryRow({ entry }: { entry: Entry }) {
   );
 }
 
+/** Montant attendu d'une entrée : estimation pour une course, montant pour une dépense. */
+function expectedAmount(entry: Entry): number {
+  return entry.type === "depense" ? entry.amount : estimatedTotal(entry);
+}
+
 export default async function HistoryPage() {
   let byMonth = new Map<string, Entry[]>();
   let budget: { monthly: number | null; weekly: number | null } = {
@@ -89,116 +73,86 @@ export default async function HistoryPage() {
     throw err;
   }
 
-  const all = [...byMonth.values()].flat();
-  const pending = all
-    .filter((e): e is CourseEntry => e.type === "course" && e.status === "prevue")
-    .sort((a, b) => (a.date < b.date ? -1 : 1));
-  const weeks = weeklyTotals(all).slice(0, 8);
-
-  // Regroupement par mois statistique : semaines entières (lundi-dimanche),
-  // chaque semaine comptant dans le mois où tombe son dimanche.
-  const byStatsMonth = new Map<string, Entry[]>();
-  for (const e of all) {
-    const key = statsMonthOf(e.date);
-    const list = byStatsMonth.get(key) ?? [];
+  // Regroupement par semaine (lundi-dimanche), de la plus récente à la plus ancienne.
+  const byWeek = new Map<string, Entry[]>();
+  for (const e of [...byMonth.values()].flat()) {
+    const key = mondayOf(e.date);
+    const list = byWeek.get(key) ?? [];
     list.push(e);
-    byStatsMonth.set(key, list);
+    byWeek.set(key, list);
   }
 
-  const months = [...byStatsMonth.entries()]
-    .map(([month, entries]) => {
+  const weeks = [...byWeek.entries()]
+    .map(([monday, entries]) => {
       const done = entries.filter((e) => entryAmount(e) !== null);
       return {
-        month,
-        range: statsMonthRange(month),
-        weeks: statsMonthWeekCount(month),
-        entries: entries
-          .slice()
-          .sort((a, b) => (a.date < b.date ? 1 : -1)),
+        monday,
+        sunday: sundayOf(monday),
+        entries: entries.slice().sort((a, b) => (a.date < b.date ? 1 : -1)),
+        estimated: entries.reduce((s, e) => s + expectedAmount(e), 0),
         total: done.reduce((s, e) => s + (entryAmount(e) ?? 0), 0),
-        count: done.length,
+        doneCount: done.length,
       };
     })
-    .filter((m) => m.entries.length > 0)
-    .sort((a, b) => (a.month < b.month ? 1 : -1));
+    .sort((a, b) => (a.monday < b.monday ? 1 : -1));
+
+  const thisWeek = currentWeek();
 
   return (
     <Stack gap="lg">
-      <Title order={2}>Historique</Title>
-
-      {pending.length > 0 && (
-        <Stack gap="xs">
-          <Title order={4}>À venir</Title>
-          {pending.map((e) => (
-            <EntryRow key={e.id} entry={e} />
-          ))}
-        </Stack>
-      )}
-
-      <Paper withBorder p="md" radius="md">
-        <Title order={4} mb={4}>
-          Par semaine
-        </Title>
-        <Text size="xs" c="dimmed" mb="xs">
-          Semaines du lundi au dimanche. Chaque semaine compte dans le mois où
-          tombe son dimanche : la semaine du 28/12 au 03/01 appartient à
-          janvier.
+      <div>
+        <Title order={2}>Historique</Title>
+        <Text size="xs" c="dimmed">
+          Par semaine, du lundi au dimanche. Estimé : total prévu des courses
+          (y compris à venir) ; réalisé : ce qui a été payé.
         </Text>
-        {weeks.length === 0 ? (
-          <Text c="dimmed" size="sm">
-            Aucune dépense enregistrée.
-          </Text>
-        ) : (
-          <Table verticalSpacing={6}>
-            <TableTbody>
-              {weeks.map((w) => {
-                const over = budget.weekly !== null && w.total > budget.weekly;
-                return (
-                  <TableTr key={w.key}>
-                    <TableTd>{formatPeriod(w.key, sundayOf(w.key))}</TableTd>
-                    <TableTd style={{ textAlign: "right" }}>
-                      <Text fw={600} c={over ? "red.7" : undefined} component="span">
-                        {formatCents(w.total)}
-                      </Text>
-                      {budget.weekly !== null && (
-                        <Text size="xs" c={over ? "red.7" : "dimmed"}>
-                          budget {formatCents(budget.weekly)}
-                        </Text>
-                      )}
-                    </TableTd>
-                  </TableTr>
-                );
-              })}
-            </TableTbody>
-          </Table>
-        )}
-      </Paper>
+      </div>
 
-      {months.length === 0 && (
+      {weeks.length === 0 && (
         <Text c="dimmed">Aucun achat enregistré pour le moment.</Text>
       )}
 
-      {months.map(({ month, range, weeks: weekCount, entries, total, count }) => (
-        <Stack key={month} gap="xs">
-          <Group justify="space-between" align="baseline">
-            <Title order={4}>{formatMonth(month)}</Title>
-            <Group gap="xs">
-              <BudgetBadge
-                total={total}
-                budget={budget.weekly !== null ? budget.weekly * weekCount : null}
-              />
-              <Text fw={700}>{formatCents(total)}</Text>
-            </Group>
-          </Group>
-          <Text size="xs" c="dimmed" mt={-8}>
-            {formatPeriod(range.start, range.end)} · {weekCount} semaines ·{" "}
-            {count} achat{count > 1 ? "s" : ""}
-          </Text>
-          {entries.map((e) => (
-            <EntryRow key={e.id} entry={e} />
-          ))}
-        </Stack>
-      ))}
+      <Accordion multiple defaultValue={[thisWeek]} variant="separated" radius="md">
+        {weeks.map((w) => {
+          const over = budget.weekly !== null && w.total > budget.weekly;
+          const nothingDone = w.doneCount === 0;
+          return (
+            <AccordionItem key={w.monday} value={w.monday}>
+              <AccordionControl>
+                <Group justify="space-between" wrap="nowrap" gap="xs" pr={4}>
+                  <div style={{ minWidth: 0 }}>
+                    <Text fw={600} size="sm">
+                      {formatPeriod(w.monday, w.sunday)}
+                      {w.monday === thisWeek ? " · en cours" : ""}
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                      {w.entries.length} achat{w.entries.length > 1 ? "s" : ""} ·
+                      estimé {formatCents(w.estimated)}
+                    </Text>
+                  </div>
+                  <div style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                    <Text fw={700} c={nothingDone ? "dimmed" : over ? "red.7" : undefined}>
+                      {nothingDone ? `≈ ${formatCents(w.estimated)}` : formatCents(w.total)}
+                    </Text>
+                    {budget.weekly !== null && (
+                      <Text size="xs" c={over ? "red.7" : "dimmed"}>
+                        budget {formatCents(budget.weekly)}
+                      </Text>
+                    )}
+                  </div>
+                </Group>
+              </AccordionControl>
+              <AccordionPanel>
+                <Stack gap="xs">
+                  {w.entries.map((e) => (
+                    <EntryRow key={e.id} entry={e} />
+                  ))}
+                </Stack>
+              </AccordionPanel>
+            </AccordionItem>
+          );
+        })}
+      </Accordion>
     </Stack>
   );
 }
