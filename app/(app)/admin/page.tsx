@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
-import { Stack } from "@mantine/core";
+import { Group, Stack, Text } from "@mantine/core";
 import { AdminPanel } from "@/components/AdminPanel";
-import { ProductsTable, type ProductRow } from "@/components/ProductsTable";
+import { LinkCard } from "@/components/LinkCard";
 import { driveFolderPath } from "@/lib/env";
 import { DriveError, isDriveConfigured, resolveDataFolderId } from "@/lib/drive";
 import { centsToEuros } from "@/lib/format";
@@ -31,7 +31,7 @@ export default async function AdminPage({
   let driveMessage: string | null = null;
   let folderFound = false;
   let budget = { monthlyEuros: null as number | null, weeklyEuros: null as number | null };
-  let products: ProductRow[] = [];
+  let productCount = 0;
 
   if (configured) {
     try {
@@ -40,11 +40,7 @@ export default async function AdminPage({
       folderFound = folderId !== null;
       if (folderFound) {
         const [settings, productsFile] = await Promise.all([getSettings(), getProducts()]);
-        products = productsFile.products.map((p) => ({
-          id: p.id,
-          name: p.name,
-          lastPrice: p.lastPrice,
-        }));
+        productCount = productsFile.products.length;
         budget = {
           monthlyEuros:
             settings.budget.monthly !== null ? centsToEuros(settings.budget.monthly) : null,
@@ -72,7 +68,21 @@ export default async function AdminPage({
         }
         budget={budget}
       />
-      {products.length > 0 && <ProductsTable products={products} />}
+      {folderFound && (
+        <LinkCard href="/admin/produits">
+          <Group justify="space-between" wrap="nowrap">
+            <div>
+              <Text fw={600}>Catalogue produits</Text>
+              <Text size="xs" c="dimmed">
+                Rechercher et renommer les produits
+              </Text>
+            </div>
+            <Text size="sm" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+              {productCount} produit{productCount > 1 ? "s" : ""} ›
+            </Text>
+          </Group>
+        </LinkCard>
+      )}
     </Stack>
   );
 }
