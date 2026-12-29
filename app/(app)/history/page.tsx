@@ -112,7 +112,7 @@ export default async function HistoryPage() {
         <Text c="dimmed">Aucun achat enregistré pour le moment.</Text>
       )}
 
-      <Accordion multiple defaultValue={[thisWeek]} variant="separated" radius="md">
+      <Accordion multiple variant="separated" radius="md">
         {weeks.map((w) => {
           const over = budget.weekly !== null && w.total > budget.weekly;
           const nothingDone = w.doneCount === 0;
